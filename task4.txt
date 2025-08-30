@@ -1,0 +1,46 @@
+# --- Install dependencies ---
+!pip install pandas scikit-learn
+
+import pandas as pd
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.feature_extraction.text import CountVectorizer
+
+# --- Download MovieLens small dataset ---
+!wget -nc https://files.grouplens.org/datasets/movielens/ml-latest-small.zip
+!unzip -n ml-latest-small.zip
+
+# --- Load datasets ---
+movies = pd.read_csv("ml-latest-small/movies.csv")
+ratings = pd.read_csv("ml-latest-small/ratings.csv")
+
+print("Movies sample:")
+print(movies.head())
+
+print("\nRatings sample:")
+print(ratings.head())
+
+# --- Merge movies with ratings ---
+movie_ratings = ratings.merge(movies, on="movieId")
+
+# --- Create user-movie rating matrix ---
+user_movie_matrix = movie_ratings.pivot_table(index="userId", columns="title", values="rating")
+
+# --- Compute similarity between movies ---
+# Fill missing values with 0
+movie_similarity = cosine_similarity(user_movie_matrix.fillna(0).T)
+
+# Create DataFrame for similarity
+similarity_df = pd.DataFrame(movie_similarity, 
+                             index=user_movie_matrix.columns, 
+                             columns=user_movie_matrix.columns)
+
+# --- Recommendation function ---
+def recommend(movie_name, n=5):
+    if movie_name not in similarity_df:
+        return ["Movie not found in dataset."]
+    sim_scores = similarity_df[movie_name].sort_values(ascending=False)
+    return sim_scores.iloc[1:n+1].index.tolist()
+
+# --- Example: recommend similar movies to "Toy Story (1995)" ---
+print("\nRecommended movies:")
+print(recommend("Toy Story (1995)", 5))
